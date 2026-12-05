@@ -2,7 +2,7 @@
   "schema_version": "2.0",
   "url": "https://roncanciovl.github.io/red-publica.json",
   "reviewed_at": "2026-11-20",
-  "source_sha256": "09205a78d6d1d9875d21bf7b67eafca3bd017fa18cb4e994dd0493501542c61e",
+  "source_sha256": "947fd428a392ef18ddc5d3ba8cb8560ab215d758fc77f322f3c791c5bb7c1953",
   "source_url": "https://roncanciovl.github.io/",
   "jsonld_url": "https://roncanciovl.github.io/red-publica.jsonld",
   "scope": "Identidad, empresa, trayectoria, formación, competencias y producción pública.",
@@ -1455,7 +1455,7 @@
       "reviewed_at": "2026-11-20",
       "properties": {
         "name": "Laboratorio Remoto en la Educación de la Ingeniería",
-        "datePublished": "2002",
+        "datePublished": "2001",
         "inLanguage": "es",
         "isPartOf": {
           "@type": "PublicationIssue",
@@ -1495,7 +1495,7 @@
       "reviewed_at": "2026-11-20",
       "properties": {
         "name": "Segmentación de imágenes de microanatomía de madera mediante una clasificación multiescala basada en operaciones morfológicas",
-        "datePublished": "2002",
+        "datePublished": "2001",
         "inLanguage": "es",
         "isPartOf": {
           "@type": "PublicationIssue",
