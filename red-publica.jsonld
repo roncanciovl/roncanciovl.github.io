@@ -8,8 +8,8 @@
       "name": "Henry Roncancio | Robótica e inteligencia artificial aplicada",
       "description": "Portafolio profesional y académico de Henry Antonio Roncancio Velandia.",
       "inLanguage": "es-CO",
-      "dateCreated": "2026-07-22",
-      "dateModified": "2026-11-20",
+      "dateCreated": "2026-07-22T00:00:00-05:00",
+      "dateModified": "2026-12-19T00:00:00-05:00",
       "mainEntity": {
         "@id": "https://roncanciovl.github.io/#henry-roncancio"
       },
@@ -290,6 +290,7 @@
       "description": "Charla sobre IA corporizada, integración entre razonamiento y acción física, fallos silenciosos y responsabilidad en sistemas autónomos.",
       "startDate": "2026-09-10T15:00:00-05:00",
       "endDate": "2026-09-10T16:00:00-05:00",
+      "eventStatus": "https://schema.org/EventScheduled",
       "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
       "location": {
         "@type": "Place",
@@ -309,11 +310,33 @@
       "name": "Arquitectura multiagente para gestionar, propagar y publicar redes profesionales",
       "description": "Ponencia presentada en TECNOVA 2026: estudio de caso de una arquitectura multiagente que gestiona, propaga y publica una red profesional verificable.",
       "startDate": "2026-11-11",
+      "endDate": "2026-11-11",
+      "eventStatus": "https://schema.org/EventScheduled",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "COP",
+        "availability": "https://schema.org/InStock",
+        "url": "https://congresotecnova.com/"
+      },
       "superEvent": {
         "@type": "Event",
         "name": "TECNOVA 2026 — I Congreso Internacional de Innovación Tecnológica Aplicada",
         "startDate": "2026-11-11",
         "endDate": "2026-11-13",
+        "eventStatus": "https://schema.org/EventScheduled",
+        "location": {
+          "@type": "Place",
+          "name": "Facultad Tecnológica, Universidad Distrital Francisco José de Caldas",
+          "address": "Calle 68D Bis A Sur # 49F-70, Bogotá, Colombia"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "COP",
+          "availability": "https://schema.org/InStock",
+          "url": "https://congresotecnova.com/"
+        },
         "url": "https://congresotecnova.com/"
       },
       "location": {
