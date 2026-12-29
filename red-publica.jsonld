@@ -9,7 +9,7 @@
       "description": "Portafolio profesional y académico de Henry Antonio Roncancio Velandia.",
       "inLanguage": "es-CO",
       "dateCreated": "2026-07-22T00:00:00-05:00",
-      "dateModified": "2026-12-19T00:00:00-05:00",
+      "dateModified": "2026-12-29T00:00:00-05:00",
       "mainEntity": {
         "@id": "https://roncanciovl.github.io/#henry-roncancio"
       },
@@ -214,6 +214,12 @@
         },
         {
           "@id": "https://roncanciovl.github.io/#competencia-17"
+        },
+        {
+          "@id": "https://roncanciovl.github.io/#competencia-18"
+        },
+        {
+          "@id": "https://roncanciovl.github.io/#competencia-19"
         }
       ],
       "worksFor": [
@@ -696,6 +702,18 @@
       "@id": "https://roncanciovl.github.io/#competencia-17",
       "name": "Gobierno del dato",
       "url": "https://roncanciovl.github.io/red-publica.html#competencia-17"
+    },
+    {
+      "@type": "DefinedTerm",
+      "@id": "https://roncanciovl.github.io/#competencia-18",
+      "name": "Orquestación de IA",
+      "url": "https://roncanciovl.github.io/red-publica.html#competencia-18"
+    },
+    {
+      "@type": "DefinedTerm",
+      "@id": "https://roncanciovl.github.io/#competencia-19",
+      "name": "Gobernanza de IA",
+      "url": "https://roncanciovl.github.io/red-publica.html#competencia-19"
     },
     {
       "@type": "OrganizationRole",
