@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d4a2b">
+<title>Mi terreno</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<style>
+*{box-sizing:border-box;margin:0}
+html{color-scheme:light}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:#0d4a2b;color:#fff;font-family:system-ui,Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+#dibujo{flex:1 1 0;min-height:110px;background:#8ecbe8;overflow:hidden}
+#dibujo svg{display:block;width:100%;height:100%}
+main{padding:20px 20px 24px;width:100%;max-width:560px;margin:0 auto}
+h1{font-size:clamp(28px,8.6vw,40px);line-height:1.1;font-weight:800}
+p{font-size:clamp(20px,5.8vw,26px);line-height:1.3;margin-top:10px}
+button,.boton{display:flex;align-items:center;justify-content:center;width:100%;border:0;border-radius:20px;font:inherit;text-align:center;text-decoration:none;cursor:pointer}
+.boton{min-height:96px;padding:14px;margin-top:20px;background:#ffd21f;color:#1a1a1a;font-size:clamp(26px,8vw,36px);line-height:1.1;font-weight:800;box-shadow:0 6px 0 #b98f00}
+.boton:active{transform:translateY(4px);box-shadow:0 2px 0 #b98f00}
+.otro{min-height:56px;padding:8px;margin-top:14px;background:transparent;color:#fff;border:3px solid #fff;font-size:clamp(20px,5.6vw,24px);font-weight:700}
+.voz{min-height:48px;margin-top:8px;background:transparent;color:#fff;font-size:18px;text-decoration:underline}
+:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.barra{height:30px;border-radius:15px;background:#07301b;margin-top:22px;overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:#ffd21f;transition:width .3s linear}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="dibujo" aria-hidden="true"></div>
+<main>
+  <div aria-live="polite"><h1 id="titulo"></h1><p id="texto"></p></div>
+  <div class="barra" id="barra" hidden><i></i></div>
+  <button class="boton" id="principal"></button>
+  <a class="boton" id="enviar" hidden>ENVIAR POR WHATSAPP</a>
+  <button class="otro" id="segundo" hidden></button>
+  <button class="otro" id="tercero" hidden></button>
+  <button class="voz" id="repetir">Escuchar otra vez</button>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+
+// Tiempos y límites de la medición
+const MIN_MS = 10000;      // mínimo quieto en cada esquina
+const MAX_MS = 45000;      // máximo de espera
+const BUENA = 10;          // metros: con esto ya se puede guardar
+const FLOJA = 30;          // metros: se avisa y se repite una vez
+const INSERVIBLE = 100;    // metros: ubicación "aproximada", no se guarda
+const MISMA_ESQUINA = 5;   // metros: probablemente no ha caminado
+
+// ---------- datos guardados en este celular ----------
+const CLAVE = 'mi-terreno';
+let datos = { puntos: [], fin: false };
+try { const g = JSON.parse(localStorage.getItem(CLAVE)); if (g && Array.isArray(g.puntos)) datos = g; } catch {}
+const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch {} };
+
+// ---------- voz ----------
+let dicho = '', conVoz = false;
+function hablar(t) {
+  dicho = t;
+  if (!conVoz || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t);
+  const voces = speechSynthesis.getVoices();
+  const v = ['es-CO', 'es-US', 'es-MX', 'es'].map(l => voces.find(x => x.lang.replace('_', '-').startsWith(l))).find(Boolean);
+  if (v) u.voice = v;
+  u.lang = v ? v.lang : 'es-CO';
+  u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
+
+// ---------- pantalla encendida ----------
+let candado = null;
+async function pantallaEncendida() {
+  try { candado = await navigator.wakeLock.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && conVoz) pantallaEncendida(); });
+
+// ---------- cuentas ----------
+const RAD = Math.PI / 180, R = 6371008.8;
+function planas(ps) {
+  const la = ps.reduce((s, p) => s + p.lat, 0) / ps.length, lo = ps.reduce((s, p) => s + p.lng, 0) / ps.length;
+  return ps.map(p => ({ x: (p.lng - lo) * RAD * R * Math.cos(la * RAD), y: (p.lat - la) * RAD * R }));
+}
+function metros(a, b) { const [p, q] = planas([a, b]); return Math.hypot(p.x - q.x, p.y - q.y); }
+function area(ps) {
+  const q = planas(ps);
+  return Math.abs(q.reduce((s, a, i) => { const b = q[(i + 1) % q.length]; return s + a.x * b.y - b.x * a.y; }, 0)) / 2;
+}
+const num = (n, d) => n.toLocaleString('es-CO', { maximumFractionDigits: d });
+const areaTexto = m => m >= 10000 ? num(m / 10000, 2) + (num(m / 10000, 2) === '1' ? ' hectárea' : ' hectáreas') : num(Math.round(m), 0) + ' metros cuadrados';
+
+// ---------- dibujo ----------
+const CAMPO = '<rect width="400" height="300" fill="#8ecbe8"/><circle cx="335" cy="52" r="26" fill="#ffd21f"/><path d="M0 128Q90 66 190 116T400 92V300H0Z" fill="#4f9a5b"/><path d="M0 168Q130 124 260 156T400 146V300H0Z" fill="#2f7d43"/>';
+const poste = (x, y, n, color) => `<circle cx="${x}" cy="${y}" r="17" fill="${color || '#ffd21f'}" stroke="#1a1a1a" stroke-width="3"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-size="20" font-weight="800" font-family="system-ui,Arial" fill="#1a1a1a">${n}</text>`;
+function dibujar() {
+  const ps = datos.puntos;
+  let s;
+  if (!ps.length) {
+    const e = [[112, 188], [286, 176], [322, 262], [84, 270]];
+    s = CAMPO + `<polygon points="${e.join(' ')}" fill="#a9d46a" stroke="#fff" stroke-width="5" stroke-dasharray="12 9" stroke-linejoin="round"/>` + e.map((p, i) => poste(p[0], p[1], i + 1)).join('');
+  } else {
+    const q = planas(ps), xs = q.map(p => p.x), ys = q.map(p => p.y);
+    const ancho = Math.max(...xs) - Math.min(...xs), alto = Math.max(...ys) - Math.min(...ys);
+    const k = Math.min(300 / (ancho || 1), 210 / (alto || 1), 40);
+    const mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
+    const e = q.map(p => [Math.round(200 + (p.x - mx) * k), Math.round(150 - (p.y - my) * k)]);
+    const forma = datos.fin && e.length > 2
+      ? `<polygon points="${e.join(' ')}" fill="#a9d46a" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`
+      : `<polyline points="${e.join(' ')}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`;
+    s = '<rect width="400" height="300" fill="#2f7d43"/>' + forma + e.map((p, i) => poste(p[0], p[1], i + 1, i === e.length - 1 && !datos.fin ? '#fff' : '')).join('');
+  }
+  const corte = ps.length ? 'meet' : 'slice';
+  $('dibujo').style.background = ps.length ? '#2f7d43' : '#8ecbe8';
+  $('dibujo').innerHTML = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax ${corte}">${s}</svg>`;
+}
+
+// ---------- mostrar una pantalla ----------
+function pantalla({ titulo, texto, boton, segundo, tercero, barra, enviar }) {
+  $('titulo').textContent = titulo;
+  $('texto').textContent = texto;
+  $('barra').hidden = !barra;
+  $('enviar').hidden = !enviar;
+  for (const [id, b] of [['principal', boton], ['segundo', segundo], ['tercero', tercero]]) {
+    $(id).hidden = !b;
+    if (b) { $(id).textContent = b[0]; $(id).onclick = b[1]; }
+  }
+  dibujar();
+  scrollTo(0, 0);
+  hablar(titulo + '. ' + texto);
+}
+$('repetir').onclick = () => { conVoz = true; hablar(dicho); };
+
+// ---------- pasos ----------
+function inicio() {
+  if (datos.fin && datos.puntos.length) return final();
+  if (datos.puntos.length) return pantalla({
+    titulo: 'Sigamos donde íbamos',
+    texto: datos.puntos.length === 1 ? 'Ya tiene 1 esquina guardada.' : `Ya tiene ${datos.puntos.length} esquinas guardadas.`,
+    boton: ['CONTINUAR', comenzar], segundo: ['Empezar de nuevo', borrar]
+  });
+  pantalla({
+    titulo: 'Vamos a marcar su terreno',
+    texto: 'Yo le voy diciendo qué hacer. Toque el botón amarillo.',
+    boton: ['COMENZAR', comenzar]
+  });
+}
+
+function borrar() {
+  pantalla({
+    titulo: '¿Borrar todo?',
+    texto: 'Se pierden las esquinas que ya marcó.',
+    boton: ['NO BORRAR', inicio],
+    segundo: ['Sí, borrar y empezar de nuevo', () => { datos = { puntos: [], fin: false }; guardar(); inicio(); }]
+  });
+}
+
+// Una sola lectura de GPS a la vez: con dos abiertas, la segunda puede quedarse sin datos.
+// Queda abierta mientras camina para que el GPS no se duerma.
+let vigia = null;
+function vigilar(llega, falla) {
+  if (vigia !== null) navigator.geolocation.clearWatch(vigia);
+  vigia = navigator.geolocation.watchPosition(llega, falla, { enableHighAccuracy: true, maximumAge: 0 });
+}
+
+function comenzar() {
+  conVoz = true;
+  pantallaEncendida();
+  if (!navigator.geolocation) return pantalla({ titulo: 'Este celular no puede', texto: 'Abra este enlace con Chrome. Pida ayuda a un familiar.' });
+  pantalla({ titulo: 'Toque “Permitir”', texto: 'Si el celular hace una pregunta, toque “Mientras se usa la app” o “Permitir”.' });
+  const seguir = () => {
+    vigilar(() => {}, () => {});
+    caminar();
+  };
+  navigator.geolocation.getCurrentPosition(seguir, e => e.code === 1 ? sinPermiso() : seguir(), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+}
+
+function sinPermiso() {
+  pantalla({
+    titulo: 'Falta un permiso',
+    texto: 'El celular no dejó ver la ubicación. Pida a un familiar que toque el dibujo junto a la dirección, arriba, y active “Ubicación”.',
+    boton: ['PROBAR OTRA VEZ', comenzar]
+  });
+}
+
+function caminar() {
+  const n = datos.puntos.length;
+  pantalla(n ? {
+    titulo: `Esquina ${n} guardada`,
+    texto: 'Camine por el borde hasta la siguiente esquina. Cuando llegue, toque el botón amarillo.',
+    boton: ['YA LLEGUÉ', medir],
+    segundo: [n > 2 ? 'Ya di toda la vuelta' : 'Terminar aquí', () => { datos.fin = true; guardar(); final(); }]
+  } : {
+    titulo: 'Camine a una esquina del terreno',
+    texto: 'Cuando esté parado en la esquina, toque el botón amarillo.',
+    boton: ['YA LLEGUÉ', medir]
+  });
+}
+
+let avisoFlojo = false, avisoCerca = false;
+function medir() {
+  pantalla({ titulo: 'Quédese quieto', texto: 'Estoy guardando esta esquina. Espere un momento.', barra: true });
+  const barra = $('barra').firstElementChild;
+  barra.style.width = '0';
+  const t0 = Date.now(), lecturas = [];
+  let negado = false;
+  vigilar(
+    p => lecturas.push({ lat: p.coords.latitude, lng: p.coords.longitude, e: Math.max(1, p.coords.accuracy) }),
+    e => { if (e.code === 1) negado = true; });
+  const reloj = setInterval(() => {
+    const t = Date.now() - t0;
+    const mejor = lecturas.length ? Math.min(...lecturas.map(l => l.e)) : Infinity;
+    barra.style.width = Math.min(100, t / (mejor <= BUENA ? MIN_MS : MAX_MS) * 100) + '%';
+    if (!negado && t < MAX_MS && !(t >= MIN_MS && mejor <= BUENA)) return;
+    clearInterval(reloj);
+    negado ? sinPermiso() : decidir(lecturas, mejor);
+  }, 300);
+}
+
+function decidir(lecturas, mejor) {
+  if (mejor > INSERVIBLE) return pantalla({
+    titulo: 'No encuentro la señal',
+    texto: 'Salga a cielo abierto, lejos de árboles y techos. Revise que la “Ubicación” del celular esté encendida.',
+    boton: ['PROBAR OTRA VEZ', medir]
+  });
+  if (mejor > FLOJA && !avisoFlojo) {
+    avisoFlojo = true;
+    return pantalla({ titulo: 'La señal está débil', texto: 'Dé unos pasos hacia donde vea más cielo y toque el botón.', boton: ['PROBAR OTRA VEZ', medir] });
+  }
+  // promedio dando más peso a las lecturas más precisas
+  const ok = lecturas.filter(l => l.e <= mejor * 2);
+  const peso = ok.reduce((s, l) => s + 1 / l.e ** 2, 0);
+  const punto = {
+    lat: ok.reduce((s, l) => s + l.lat / l.e ** 2, 0) / peso,
+    lng: ok.reduce((s, l) => s + l.lng / l.e ** 2, 0) / peso,
+    error: Math.round(mejor), hora: new Date().toISOString()
+  };
+  const anterior = datos.puntos.at(-1);
+  if (anterior && metros(anterior, punto) < MISMA_ESQUINA && !avisoCerca) {
+    avisoCerca = true;
+    return pantalla({
+      titulo: 'Parece la misma esquina',
+      texto: 'Esa ya está guardada. Camine hasta la siguiente y toque el botón amarillo.',
+      boton: ['YA LLEGUÉ', medir], segundo: [datos.puntos.length > 2 ? 'Ya di toda la vuelta' : 'Terminar aquí', () => { avisoCerca = false; datos.fin = true; guardar(); final(); }]
+    });
+  }
+  avisoFlojo = avisoCerca = false;
+  datos.puntos.push(punto);
+  guardar();
+  try { navigator.vibrate(300); } catch {}
+  caminar();
+}
+
+function mensaje() {
+  const ps = datos.puntos, c = { lat: ps.reduce((s, p) => s + p.lat, 0) / ps.length, lng: ps.reduce((s, p) => s + p.lng, 0) / ps.length };
+  const f = x => x.toFixed(6);
+  return [
+    'PUNTOS DE MI TERRENO',
+    'Fecha: ' + new Date(ps.at(-1).hora).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }),
+    'Esquinas marcadas: ' + ps.length,
+    ...(ps.length > 2 ? ['Área aproximada: ' + areaTexto(area(ps))] : []),
+    '',
+    ...ps.map((p, i) => `${i + 1}) ${f(p.lat)}, ${f(p.lng)} (error aprox. ${p.error} m)`),
+    '',
+    `Ver en el mapa: https://maps.google.com/?q=${f(c.lat)},${f(c.lng)}`,
+    '',
+    'Medido con un celular. No es un levantamiento topográfico.'
+  ].join('\n');
+}
+
+function final() {
+  $('enviar').href = 'https://wa.me/?text=' + encodeURIComponent(mensaje());
+  pantalla({
+    titulo: '¡Muy bien, ya terminó!',
+    texto: 'Toque el botón amarillo, escoja a su familiar y toque la flecha.',
+    enviar: true,
+    segundo: ['Me faltó una esquina', () => { datos.fin = false; guardar(); comenzar(); }],
+    tercero: ['Empezar de nuevo', borrar]
+  });
+}
+
+inicio();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
