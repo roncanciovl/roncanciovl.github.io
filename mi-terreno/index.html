@@ -113,7 +113,7 @@ function dibujar() {
     const forma = datos.fin && e.length > 2
       ? `<polygon points="${e.join(' ')}" fill="#a9d46a" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`
       : `<polyline points="${e.join(' ')}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`;
-    s = '<rect width="400" height="300" fill="#2f7d43"/>' + forma + e.map((p, i) => poste(p[0], p[1], i + 1, i === e.length - 1 && !datos.fin ? '#fff' : '')).join('');
+    s = '<rect width="400" height="300" fill="#2f7d43"/>' + forma + e.map((p, i) => poste(p[0], p[1], i + 1, ps[i].lejos ? '#ff9a5a' : i === e.length - 1 && !datos.fin ? '#fff' : '')).join('');
   }
   const corte = ps.length ? 'meet' : 'slice';
   $('dibujo').style.background = ps.length ? '#2f7d43' : '#8ecbe8';
@@ -190,15 +190,30 @@ function sinPermiso() {
 
 function caminar() {
   const n = datos.puntos.length;
+  const noPuedo = ['No puedo llegar', lejos];
   pantalla(n ? {
     titulo: `Esquina ${n} guardada`,
-    texto: 'Camine por el borde hasta la siguiente esquina. Cuando llegue, toque el botón amarillo.',
-    boton: ['YA LLEGUÉ', medir],
-    segundo: [n > 2 ? 'Ya di toda la vuelta' : 'Terminar aquí', () => { datos.fin = true; guardar(); final(); }]
+    texto: 'Camine por el borde hasta la siguiente esquina. Si es peligroso, no baje.',
+    boton: ['YA LLEGUÉ', llegue],
+    segundo: noPuedo,
+    tercero: [n > 2 ? 'Ya di toda la vuelta' : 'Terminar aquí', () => { datos.fin = true; guardar(); final(); }]
   } : {
     titulo: 'Camine a una esquina del terreno',
-    texto: 'Cuando esté parado en la esquina, toque el botón amarillo.',
-    boton: ['YA LLEGUÉ', medir]
+    texto: 'Cuando esté en la esquina, toque el botón amarillo. Si es peligroso, no baje.',
+    boton: ['YA LLEGUÉ', llegue],
+    segundo: noPuedo
+  });
+}
+
+// Esquina a la que no se puede llegar (quebrada, barranco): se guarda desde un sitio seguro y queda marcada.
+let desdeLejos = false;
+function llegue() { desdeLejos = false; medir(); }
+function lejos() {
+  pantalla({
+    titulo: 'No baje. Quédese seguro',
+    texto: 'Párese lo más cerca que pueda, sin peligro y donde se vea el cielo. Luego toque el botón amarillo.',
+    boton: ['GUARDAR DESDE AQUÍ', () => { desdeLejos = true; medir(); }],
+    segundo: ['Volver', caminar]
   });
 }
 
@@ -238,15 +253,15 @@ function decidir(lecturas, mejor) {
   const punto = {
     lat: ok.reduce((s, l) => s + l.lat / l.e ** 2, 0) / peso,
     lng: ok.reduce((s, l) => s + l.lng / l.e ** 2, 0) / peso,
-    error: Math.round(mejor), hora: new Date().toISOString()
+    error: Math.round(mejor), hora: new Date().toISOString(), lejos: desdeLejos
   };
   const anterior = datos.puntos.at(-1);
-  if (anterior && metros(anterior, punto) < MISMA_ESQUINA && !avisoCerca) {
+  if (!desdeLejos && anterior && metros(anterior, punto) < MISMA_ESQUINA && !avisoCerca) {
     avisoCerca = true;
     return pantalla({
       titulo: 'Parece la misma esquina',
       texto: 'Esa ya está guardada. Camine hasta la siguiente y toque el botón amarillo.',
-      boton: ['YA LLEGUÉ', medir], segundo: [datos.puntos.length > 2 ? 'Ya di toda la vuelta' : 'Terminar aquí', () => { avisoCerca = false; datos.fin = true; guardar(); final(); }]
+      boton: ['YA LLEGUÉ', llegue], segundo: [datos.puntos.length > 2 ? 'Ya di toda la vuelta' : 'Terminar aquí', () => { avisoCerca = false; datos.fin = true; guardar(); final(); }]
     });
   }
   avisoFlojo = avisoCerca = false;
@@ -265,8 +280,9 @@ function mensaje() {
     'Esquinas marcadas: ' + ps.length,
     ...(ps.length > 2 ? ['Área aproximada: ' + areaTexto(area(ps))] : []),
     '',
-    ...ps.map((p, i) => `${i + 1}) ${f(p.lat)}, ${f(p.lng)} (error aprox. ${p.error} m)`),
+    ...ps.map((p, i) => `${i + 1}) ${f(p.lat)}, ${f(p.lng)} (error aprox. ${p.error} m)${p.lejos ? ' - NO PUDO LLEGAR: punto tomado desde un sitio seguro cercano' : ''}`),
     '',
+    ...(ps.some(p => p.lejos) ? ['Pregúntele hacia dónde y a cuántos metros queda la esquina a la que no pudo llegar.', ''] : []),
     `Ver en el mapa: https://maps.google.com/?q=${f(c.lat)},${f(c.lng)}`,
     '',
     'Medido con un celular. No es un levantamiento topográfico.'
@@ -285,7 +301,11 @@ function final() {
 }
 
 inicio();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // si llega una versión nueva y todavía no ha comenzado, la muestra de una vez
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!conVoz) location.reload(); });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 }
 </script>
 </body>

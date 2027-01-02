@@ -1,10 +1,10 @@
 // Guarda la app en el celular para que abra sin internet.
 // Al cambiar la app, subir el número de versión.
-const VERSION = 'mi-terreno-1';
+const VERSION = 'mi-terreno-2';
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(
-  caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));
+  caches.open(VERSION).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
 
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mi-terreno-') && k !== VERSION).map(k => caches.delete(k))))
